@@ -172,10 +172,17 @@
     transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
     color: #4d301d;
   }
-  .card-btn:hover {
+  .card-btn:hover,
+  .card-btn.selected {
     transform: translateY(-4px);
-    border-color: #f08a4b;
-    box-shadow: 0 8px 18px rgba(232, 111, 52, 0.22);
+    border-color: #e86f34;
+    box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.65), 0 8px 18px rgba(232, 111, 52, 0.28);
+    outline: none;
+  }
+  .card-key {
+    font-size: 11px; font-weight: 800; color: #8c5a00;
+    background: #ffe082; border: 1px solid #e0a800;
+    border-radius: 6px; padding: 1px 6px; line-height: 1.2;
   }
   .card-icon { font-size: 30px; line-height: 1; }
   .card-title { font-size: 14px; font-weight: 800; color: #5b3218; }
@@ -398,7 +405,7 @@
         .catch(() => { if (onReward) onReward(); });
       return;
     }
-    try { window.open(MONETAG_URL, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    try { window.open(MONETAG_URL, '_blank', 'popup=yes,width=420,height=640,noopener,noreferrer'); } catch (e) {}
     if (onReward) onReward();
   }
   const overStats = document.getElementById('overStats');
@@ -436,6 +443,7 @@
       score: n => `${n.toLocaleString()}점`,
       up: '▲ 위', down: '▼ 아래', jar: '꿀단지', fire: '발사',
       pauseTitle: '잠시 쉬어가는 중', pauseDesc: '따뜻한 차 한 모금 마시고 이어서 지켜요.', resume: '계속하기',
+      reviveReadyTitle: '부활 준비 완료! (❤️+2)', reviveReadyDesc: '준비가 되면 아래 계속하기 버튼을 눌러 이어서 플레이하세요.',
       overBadge: '과자탑 모험 기록', overTitle: '아쉬워요!', restart: '다시 도전하기',
       overStats: (w, bw, sc, bs) => `웨이브 ${w} (최고 ${bw}W) · 점수 ${sc.toLocaleString()}점 · 최고 ${bs.toLocaleString()}점`,
       vicBadge: '🎉 10 WAVE CLEAR!', vicTitle: '과자탑을 지켜냈어요!',
@@ -473,6 +481,7 @@
       score: n => `${n.toLocaleString()} pts`,
       up: '▲ UP', down: '▼ DN', jar: 'Jar', fire: 'Fire',
       pauseTitle: 'Taking a Breather', pauseDesc: 'Sip some warm tea and jump right back in.', resume: 'Resume',
+      reviveReadyTitle: 'Revive Ready! (❤️+2)', reviveReadyDesc: 'Tap Resume below when you are ready to continue.',
       overBadge: 'Adventure Record', overTitle: 'So Close!', restart: 'Play Again',
       overStats: (w, bw, sc, bs) => `Wave ${w} (Best ${bw}W) · Score ${sc.toLocaleString()} · Best ${bs.toLocaleString()}`,
       vicBadge: '🎉 10 WAVE CLEAR!', vicTitle: 'Tower Saved!',
@@ -510,6 +519,7 @@
       score: n => `${n.toLocaleString()}点`,
       up: '▲ 上', down: '▼ 下', jar: 'ハチミツ', fire: '発射',
       pauseTitle: 'ひと休み中', pauseDesc: '温かいお茶を一杯飲んで続けましょう。', resume: '続ける',
+      reviveReadyTitle: '復活準備完了！ (❤️+2)', reviveReadyDesc: '準備ができたら下の「続ける」を押して再開してください。',
       overBadge: '冒険の記録', overTitle: 'おしい！', restart: 'もう一度',
       overStats: (w, bw, sc, bs) => `WAVE ${w} (最高 ${bw}W) · ${sc.toLocaleString()}点 · 最高 ${bs.toLocaleString()}点`,
       vicBadge: '🎉 10 WAVE CLEAR!', vicTitle: 'お菓子塔を守り抜いた！',
@@ -547,6 +557,7 @@
       score: n => `${n.toLocaleString()}分`,
       up: '▲ 上', down: '▼ 下', jar: '蜂蜜罐', fire: '发射',
       pauseTitle: '休息一下', pauseDesc: '喝口热茶再继续守护甜点塔吧。', resume: '继续',
+      reviveReadyTitle: '复活准备就绪！(❤️+2)', reviveReadyDesc: '准备好后点击下方“继续”即可回到游戏。',
       overBadge: '甜点塔冒险记录', overTitle: '差一点！', restart: '再来一次',
       overStats: (w, bw, sc, bs) => `第${w}波 (最高${bw}波) · ${sc.toLocaleString()}分 · 最高 ${bs.toLocaleString()}分`,
       vicBadge: '🎉 10 WAVE CLEAR!', vicTitle: '成功守住甜点塔！',
@@ -600,8 +611,13 @@
     btnUp.textContent = L.up;
     btnDown.textContent = L.down;
     btnFire.textContent = `⭐ ${L.fire}`;
-    pauseTitle.textContent = L.pauseTitle;
-    pauseDesc.textContent = L.pauseDesc;
+    if (state && state.reviveReady && mode === 'pause') {
+      pauseTitle.textContent = L.reviveReadyTitle;
+      pauseDesc.textContent = L.reviveReadyDesc;
+    } else {
+      pauseTitle.textContent = L.pauseTitle;
+      pauseDesc.textContent = L.pauseDesc;
+    }
     resumeBtn.textContent = L.resume;
     overBadge.textContent = L.overBadge;
     overTitle.textContent = L.overTitle;
@@ -781,6 +797,7 @@
       reviveUsed: false,
       healAdUsed: false,
       rerollUsed: false,
+      reviveReady: false,
       py: 260,
       fireCd: 0,
       jarCd: 0,
@@ -1126,21 +1143,36 @@
     }
   }
 
+  let upgradeBtns = [];
+  let selectedCardIdx = 0;
+  function updateCardSelection() {
+    upgradeBtns.forEach((b, i) => {
+      b.classList.toggle('selected', i === selectedCardIdx);
+    });
+  }
+
   function openUpgradeChoice() {
     const pool = [...UPGRADES].sort(() => Math.random() - 0.5).slice(0, 3);
     upgradeBadge.textContent = state.isBonus ? 'BONUS COMPLETE!' : `WAVE ${state.wave} CLEAR!`;
     upgradeSub.textContent = state.wave === 2 ? t().upgSubBonus : t().upgSub;
     cardsGrid.innerHTML = '';
-    pool.forEach(u => {
+    upgradeBtns = [];
+    selectedCardIdx = 0;
+    pool.forEach((u, idx) => {
       const btn = document.createElement('button');
       btn.className = 'card-btn';
       btn.innerHTML = `
+        <span class="card-key">${idx + 1}</span>
         <div class="card-icon">${u.icon}</div>
         <div>
           <div class="card-title">${t().upgrades[u.id][0]}</div>
           <div class="card-desc">${t().upgrades[u.id][1]}</div>
         </div>
       `;
+      btn.addEventListener('mouseenter', () => {
+        selectedCardIdx = idx;
+        updateCardSelection();
+      });
       btn.addEventListener('click', () => {
         ensureAudio();
         u.apply(state);
@@ -1153,8 +1185,10 @@
           beginWave(state.wave + 1, false);
         }
       });
+      upgradeBtns.push(btn);
       cardsGrid.appendChild(btn);
     });
+    updateCardSelection();
     setMode('upgrade');
   }
 
@@ -1191,7 +1225,31 @@
 
   const keys = { up: false, down: false, fire: false, jar: false };
   window.addEventListener('keydown', e => {
-    if (['ArrowUp', 'ArrowDown', 'Space', ' '].includes(e.key)) e.preventDefault();
+    if (mode === 'upgrade' && upgradeBtns.length > 0) {
+      if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const i = Number(e.key) - 1;
+        if (upgradeBtns[i]) { e.preventDefault(); upgradeBtns[i].click(); }
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key.toLowerCase() === 'a' || e.key.toLowerCase() === 'w') {
+        e.preventDefault();
+        selectedCardIdx = (selectedCardIdx + upgradeBtns.length - 1) % upgradeBtns.length;
+        updateCardSelection();
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key.toLowerCase() === 'd' || e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        selectedCardIdx = (selectedCardIdx + 1) % upgradeBtns.length;
+        updateCardSelection();
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (upgradeBtns[selectedCardIdx]) upgradeBtns[selectedCardIdx].click();
+        return;
+      }
+    }
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) e.preventDefault();
     if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') keys.up = true;
     if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') keys.down = true;
     if (e.key === ' ' || e.key.toLowerCase() === 'z') keys.fire = true;
@@ -1237,8 +1295,15 @@
   window.addEventListener('pointerup', () => { dragging = false; });
 
   function togglePause() {
-    if (mode === 'playing') setMode('pause');
-    else if (mode === 'pause') setMode('playing');
+    if (mode === 'playing') {
+      if (state) state.reviveReady = false;
+      pauseTitle.textContent = t().pauseTitle;
+      pauseDesc.textContent = t().pauseDesc;
+      setMode('pause');
+    } else if (mode === 'pause') {
+      if (state) state.reviveReady = false;
+      setMode('playing');
+    }
   }
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', startGame);
@@ -1276,12 +1341,20 @@
       state.enemyShots = [];
       state.enemies = state.enemies.filter(e => !e.grounded);
       state.hurtFlash = 0;
+      state.reviveReady = true;
       updateHUD();
-      setMode('playing');
+      pauseTitle.textContent = t().reviveReadyTitle;
+      pauseDesc.textContent = t().reviveReadyDesc;
+      setMode('pause');
       sfxChime();
     });
   });
-  resumeBtn.addEventListener('click', () => setMode('playing'));
+  resumeBtn.addEventListener('click', () => {
+    if (state) state.reviveReady = false;
+    pauseTitle.textContent = t().pauseTitle;
+    pauseDesc.textContent = t().pauseDesc;
+    setMode('playing');
+  });
   pauseBtn.addEventListener('click', () => { ensureAudio(); togglePause(); });
   muteBtn.addEventListener('click', () => {
     muted = !muted;
@@ -1929,6 +2002,13 @@
   }
 
   window.addEventListener('resize', resizeCanvas);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mode === 'playing') {
+      pauseTitle.textContent = t().pauseTitle;
+      pauseDesc.textContent = t().pauseDesc;
+      setMode('pause');
+    }
+  });
   window.onload = () => {
     applyLang();
     resizeCanvas();
